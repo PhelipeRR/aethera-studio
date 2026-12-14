@@ -415,11 +415,12 @@ export class YouTubeChapterGenerator {
 	}): { chapters: YouTubeTimelineChapter[]; validation: YouTubeChapterValidationResult } {
 		const totalMs = Math.round(input.totalVideoDurationMs);
 		let working = input.chapters.map((c) => ({ ...c }));
+		const action = input.action;
 
-		if (input.action.type === 'delete') {
-			working = working.filter((c) => c.id !== input.action.id);
-		} else if (input.action.type === 'edit') {
-			const act = input.action;
+		if (action.type === 'delete') {
+			working = working.filter((c) => c.id !== action.id);
+		} else if (action.type === 'edit') {
+			const act = action;
 			working = working.map((c) =>
 				c.id === act.id
 					? {
@@ -429,17 +430,17 @@ export class YouTubeChapterGenerator {
 						}
 					: c,
 			);
-		} else if (input.action.type === 'add') {
+		} else if (action.type === 'add') {
 			working.push({
 				id: `yt-ch-custom-${Date.now()}-${working.length + 1}`,
 				index: working.length + 1,
-				title: input.action.title,
-				category: input.action.category ?? 'important_events',
-				startMs: input.action.startMs,
+				title: action.title,
+				category: action.category ?? 'important_events',
+				startMs: action.startMs,
 				endMs: totalMs,
-				durationMs: Math.max(0, totalMs - input.action.startMs),
-				timestampText: formatYouTubeTimestamp(input.action.startMs),
-				...(input.action.thumbnailUrl ? { thumbnailUrl: input.action.thumbnailUrl } : {}),
+				durationMs: Math.max(0, totalMs - action.startMs),
+				timestampText: formatYouTubeTimestamp(action.startMs),
+				...(action.thumbnailUrl ? { thumbnailUrl: action.thumbnailUrl } : {}),
 			});
 		}
 

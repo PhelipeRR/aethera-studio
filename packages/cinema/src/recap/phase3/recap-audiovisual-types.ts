@@ -54,6 +54,9 @@ export interface RecapPanelShot {
 	transitionIn: RecapTransitionKind;
 	/** True when motion/VFX parameters are constrained to preserve speech balloon legibility. */
 	balloonSafeZoneProtected: boolean;
+	/** Optional narration/caption metadata carried into platform-specific variants. */
+	narrationAudioPath?: string;
+	captionText?: string;
 	/** Framing crop audit (Phase 3.1): flags if zoom/aspect could clip characters, text, or key action. */
 	framingCropRisk: { atRisk: boolean; reason?: string };
 	emotion: Emotion;
@@ -139,7 +142,7 @@ export interface RecapAudiovisualPlan {
 		speechEndMs: number;
 		displayStartMs: number;
 		displayEndMs: number;
-		alignmentMethod: 'wav_pause_aligned' | 'speech_envelope_aligned';
+		alignmentMethod: 'whisper_word_aligned' | 'wav_pause_aligned' | 'speech_envelope_aligned';
 	}>;
 	createdAtIso: string;
 }

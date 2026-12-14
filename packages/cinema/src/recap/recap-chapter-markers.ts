@@ -5,8 +5,8 @@
 
 import { z } from 'zod';
 import type { ExtractedPanel, RecapScript } from './recap-types.js';
-import type { RecapAudiovisualPlan, RecapShot } from './phase3/recap-audiovisual-types.js';
-import type { StoryMemoryProject } from './story-memory.js';
+import type { RecapAudiovisualPlan, RecapPanelShot } from './phase3/recap-audiovisual-types.js';
+import type { RecapStoryMemoryProject } from './story-memory.js';
 import { getMemoryContextForChapter } from './story-memory.js';
 
 export const recapChapterMarkerSchema = z.object({
@@ -73,7 +73,7 @@ export function buildInitialRecapChapterMarkers(input: {
 		if (input.script && panelIds.length > 0) {
 			const panelSet = new Set(panelIds);
 			for (const scene of input.script.scenes) {
-				const refs = scene.panelIds ?? (scene.panelId ? [scene.panelId] : []);
+				const refs = scene.panelIds;
 				const overlap = refs.filter((r) => panelSet.has(r)).length;
 				if (overlap > 0 && refs.length > 0) {
 					const sceneMs = Math.round((scene.measuredDurationSec ?? scene.estimatedDurationSec) * 1000);
@@ -150,7 +150,7 @@ export function recalculateRecapChapterMarkersFromPlan(input: {
 	}
 
 	// Group shots by chapterNumber
-	const shotsByChapter = new Map<number, RecapShot[]>();
+	const shotsByChapter = new Map<number, RecapPanelShot[]>();
 	for (const shot of shots) {
 		const chNum = panelToChapter.get(shot.panelId);
 		if (chNum !== undefined) {
@@ -246,7 +246,7 @@ export interface MultiChapterRecapMetadataResult {
 export function generateMultiChapterRecapMetadata(input: {
 	workTitle: string;
 	markers: readonly RecapChapterMarker[];
-	storyMemory?: StoryMemoryProject | null;
+	storyMemory?: RecapStoryMemoryProject | null;
 	arcSubtitle?: string;
 	customLinks?: readonly { label: string; url: string }[];
 	sourceCredits?: readonly string[];
@@ -444,7 +444,7 @@ export function adaptRecapPlanForPlatforms(input: {
 				startMs: accumulatedMs,
 				durationMs,
 				...(shot.narrationAudioPath ? { narrationAudioPath: shot.narrationAudioPath } : {}),
-				captionText: shot.captionText,
+				captionText: shot.captionText ?? '',
 				aspectRatio,
 			});
 			accumulatedMs += durationMs;
@@ -457,7 +457,7 @@ export function adaptRecapPlanForPlatforms(input: {
 			shots: variantShots,
 			totalDurationMs: accumulatedMs,
 			syncPreserved: variantShots.every(
-				(s, idx) => s.panelId === input.plan.shots[idx]?.panelId && s.captionText === input.plan.shots[idx]?.captionText,
+				(s, idx) => s.panelId === input.plan.shots[idx]?.panelId && s.captionText === (input.plan.shots[idx]?.captionText ?? ''),
 			),
 		};
 	};

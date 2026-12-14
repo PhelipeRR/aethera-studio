@@ -134,7 +134,7 @@ function extractImagesFromMarkdown(markdown: string, baseUrl: URL): DiscoveredPa
 			if (resolved.protocol !== 'https:' && resolved.protocol !== 'http:') continue;
 			const urlStr = resolved.toString();
 			if (seen.has(urlStr)) continue;
-			const verdict = classifyCandidateImageForChapter({ url: urlStr, ...(alt ? { alt } : {}) });
+				const verdict = classifyCandidateImageForChapter({ url: urlStr, ...(alt ? { alt } : {}) });
 			if (!verdict.accepted) continue;
 			seen.add(urlStr);
 			pageNumber++;
@@ -183,11 +183,11 @@ function extractImagesFromHtml(html: string, baseUrl: URL): DiscoveredPage[] {
 			if (resolved.protocol !== 'https:' && resolved.protocol !== 'http:') continue;
 			const urlStr = resolved.toString();
 			if (seen.has(urlStr)) continue;
+			const alt = extractAttr(tag, 'alt')?.trim();
 			const verdict = classifyCandidateImageForChapter({ url: urlStr, ...(alt ? { alt } : {}) });
 			if (!verdict.accepted) continue;
 			seen.add(urlStr);
 			pageNumber++;
-			const alt = extractAttr(tag, 'alt')?.trim();
 			pages.push({
 				pageNumber,
 				imageUrl: urlStr,

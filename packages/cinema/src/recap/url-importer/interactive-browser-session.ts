@@ -255,7 +255,7 @@ async function loadPlaywrightCore(): Promise<PlaywrightModuleLike> {
 		if (existsOnDisk) foundExistingModulePath = modPath;
 		try {
 			const loaded = require(modPath) as PlaywrightModuleLike;
-			if (loaded?.chromium?.launchPersistentContext) return loaded;
+			if (typeof loaded?.chromium?.launchPersistentContext === 'function') return loaded;
 			loadFailures.push(`${sanitizeDiagnosticPath(modPath)}: export chromium.launchPersistentContext ausente`);
 		} catch (err) {
 			const errCode = (err as { code?: string })?.code ?? '';

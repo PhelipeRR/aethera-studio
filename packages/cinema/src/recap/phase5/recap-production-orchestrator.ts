@@ -334,7 +334,7 @@ export async function runRecapProductionOrchestrator(
 		extra: Partial<RecapOrchestratorRecord> = {},
 		artifacts?: RecapProjectArtifacts,
 	): RecapOrchestratorRecord => {
-		if (state === 'paused' || state === 'paused_budget' || state === 'paused_provider_unavailable' || state === 'failed' || state === 'completed' || state === 'awaiting_approval') {
+		if (state === 'paused_budget' || state === 'paused_provider_unavailable' || state === 'failed' || state === 'completed' || state === 'awaiting_preview_approval') {
 			usageTelemetry.endExecution();
 		}
 		const updatedAtIso = new Date().toISOString();

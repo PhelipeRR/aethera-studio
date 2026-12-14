@@ -43,7 +43,7 @@ function isPrivateIpv6(ip: string): boolean {
  */
 export function validateExternalChapterUrl(
 	rawUrl: string,
-	options?: { allowHttpForTests?: boolean },
+	options?: { allowHttpForTests?: boolean; allowLocalhost?: boolean },
 ): URL {
 	let parsed: URL;
 	try {
@@ -62,9 +62,11 @@ export function validateExternalChapterUrl(
 	}
 
 	const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+	const localhostException = options?.allowLocalhost === true &&
+		(hostname === 'localhost' || hostname === 'localhost.localdomain' || hostname === '127.0.0.1' || hostname === '::1');
 	if (!options?.allowHttpForTests) {
 		if (
-			BLOCKED_HOSTNAMES.has(hostname) ||
+			(BLOCKED_HOSTNAMES.has(hostname) && !localhostException) ||
 			hostname.endsWith('.local') ||
 			hostname.endsWith('.internal') ||
 			hostname.endsWith('.localhost')
@@ -72,10 +74,10 @@ export function validateExternalChapterUrl(
 			throw new Error(`SSRF bloqueado: host interno "${hostname}" não é permitido.`);
 		}
 		const ipVersion = isIP(hostname);
-		if (ipVersion === 4 && isPrivateIpv4(hostname)) {
+		if (!localhostException && ipVersion === 4 && isPrivateIpv4(hostname)) {
 			throw new Error(`SSRF bloqueado: endereço IPv4 privado/interno "${hostname}".`);
 		}
-		if (ipVersion === 6 && isPrivateIpv6(hostname)) {
+		if (!localhostException && ipVersion === 6 && isPrivateIpv6(hostname)) {
 			throw new Error(`SSRF bloqueado: endereço IPv6 privado/interno "${hostname}".`);
 		}
 	}

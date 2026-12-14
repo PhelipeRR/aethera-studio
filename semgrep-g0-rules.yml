@@ -1,0 +1,32 @@
+rules:
+  - id: g0-dangerous-eval
+    languages: [javascript, typescript]
+    message: Avoid dynamic code evaluation in application code.
+    severity: WARNING
+    pattern: eval(...)
+  - id: g0-child-process-shell
+    languages: [javascript, typescript]
+    message: Review shell execution for attacker-controlled arguments.
+    severity: WARNING
+    pattern-either:
+      - pattern: child_process.exec(...)
+      - pattern: child_process.execSync(...)
+      - pattern: exec(...)
+      - pattern: execSync(...)
+  - id: g0-dangerous-innerhtml
+    languages: [javascript, typescript]
+    message: Review raw HTML injection boundary.
+    severity: WARNING
+    pattern: dangerouslySetInnerHTML={...}
+  - id: g0-browser-token-storage
+    languages: [javascript, typescript]
+    message: Do not store authentication tokens in browser storage.
+    severity: ERROR
+    pattern-either:
+      - pattern: localStorage.setItem(...)
+      - pattern: sessionStorage.setItem(...)
+  - id: g0-private-key-literal
+    languages: [generic]
+    message: Review private key material in source.
+    severity: ERROR
+    pattern-regex: '-----BEGIN (RSA|EC|OPENSSH|PRIVATE) KEY-----'

@@ -605,9 +605,11 @@ export async function downloadChapterPages(input: {
 	await Promise.all(Array.from({ length: Math.min(concurrency, Math.max(1, input.pages.length)) }, () => worker()));
 
 	if (input.signal?.aborted) throw new Error('Download cancelado pelo usuário.');
-	if (firstError) {
+	const readFirstError = (): Error | null => firstError;
+	const downloadError = readFirstError();
+	if (downloadError) {
 		throw new Error(
-			`Capítulo incompleto: ${firstError.message} (${completed}/${input.pages.length} páginas verificadas). O Aethera não gera CBZ incompleto.`,
+			`Capítulo incompleto: ${downloadError.message} (${completed}/${input.pages.length} páginas verificadas). O Aethera não gera CBZ incompleto.`,
 		);
 	}
 

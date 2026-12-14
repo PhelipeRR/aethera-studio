@@ -358,7 +358,7 @@ export class AcquisitionRouter implements PageDiscoveryPort {
 		url: URL;
 		adapter: ChapterSiteAdapter;
 		signal?: AbortSignal;
-	}): Promise<{ pages: import('./site-adapters.js').DiscoveredPage[]; availableChapters: import('./site-adapters.js').DiscoveredChapterLink[] }> {
+	}): Promise<{ pages: import('./site-adapters.js').DiscoveredPage[]; availableChapters: import('./site-adapters.js').DiscoveredChapterLink[]; providerId?: AcquisitionProviderId }> {
 		const startTime = Date.now();
 		const errors: Array<{ providerId: AcquisitionProviderId; error: AcquisitionError }> = [];
 

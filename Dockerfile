@@ -41,7 +41,10 @@ RUN apt-get update -qq && \
 COPY --from=build /app /app
 
 # Create data directory for SQLite (mount a Fly volume here)
-RUN mkdir -p /app/apps/aethera-web/data
+RUN mkdir -p /app/apps/aethera-web/data && chown -R bun:bun /app/apps/aethera-web/data
+
+# Run the production web process without root privileges.
+USER bun
 
 EXPOSE 3000
 

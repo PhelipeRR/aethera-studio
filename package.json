@@ -5,12 +5,16 @@
   "description": "NeuralBridge Monorepo — Aethera Studio Web & Desktop coexistence",
   "type": "module",
   "workspaces": [
+	"packages/*",
     "apps/aethera-web",
     "apps/aethera-remote-host"
   ],
-  "monorepoDesktopWorkspacesNote": "Os apps Electron (apps/aethera-desktop, apps/desktop, apps/orchestrator-desktop, apps/void-desktop, apps/mobile) e packages/* foram preservados intactos; o workspace ativo foi isolado em apps/aethera-web e apps/aethera-remote-host porque os pacotes internos @neuralbridge/* ausentes no import causariam erro 404 no npm install.",
+	"monorepoDesktopWorkspacesNote": "Os apps Electron permanecem fora do workspace ativo; os pacotes internos necessários ao web/remote host são workspaces locais e não são resolvidos pelo registry.",
   "engines": {
     "node": ">=22"
+  },
+  "overrides": {
+    "ws": "8.23.0"
   },
   "scripts": {
     "dev": "tsx apps/aethera-web/server.ts",
@@ -93,7 +97,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cors": "^2.8.6",
-    "cross-spawn": "^7.0.6",
+    "cross-spawn": "^7.1.1",
     "cytoscape-fcose": "^2.2.0",
     "debug": "^4.4.3",
     "dotenv": "^18.0.10",
@@ -103,7 +107,7 @@
     "glob": "^14.0.6",
     "jsonfile": "^6.2.1",
     "lucide-react": "^1.77.0",
-    "minimatch": "^11.0.9",
+    "minimatch": "^11.0.10",
     "motion": "^14.14.0",
     "node-fetch": "^3.3.2",
     "onnxruntime-node": "^1.31.1",
@@ -119,7 +123,7 @@
     "semver": "^7.8.6",
     "sharp": "^0.35.5",
     "tailwind-merge": "^3.7.1",
-    "tar": "^7.5.23",
+    "tar": "^8.0.2",
     "tesseract.js": "^7.0.0",
     "three": "^0.187.0",
     "tmp-promise": "^3.0.3",
