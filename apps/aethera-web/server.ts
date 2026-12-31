@@ -59,6 +59,7 @@ import { AetheraDatabase } from './server/db';
 import { FfmpegRenderManager } from './server/ffmpeg-renderer';
 import { registerRemoteProxyRoutes } from './server/remote-proxy';
 import { SseHub } from './server/sse';
+import { createPrivateAccessMiddleware, readPrivateMode } from './server/private-mode';
 import type { SsrfValidationOptions } from './server/ssrf-guard';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -87,15 +88,16 @@ export interface CreateAppOptions {
 }
 
 export function createAetheraApiApp(opts: CreateAppOptions = {}) {
+  const privateMode = readPrivateMode();
   const dbPath = opts.dbPath ?? DEFAULT_DB_PATH;
   const rendersDir = opts.rendersDir ?? DEFAULT_RENDERS_DIR;
-  const isProduction = opts.isProduction ?? process.env.NODE_ENV === 'production';
+  const isProduction = privateMode ? true : (opts.isProduction ?? process.env.NODE_ENV === 'production');
   const enforceHttps =
     opts.enforceHttps ??
     (process.env.AETHERA_ENFORCE_HTTPS === '1' ||
       process.env.AETHERA_ENFORCE_HTTPS === 'true' ||
       isProduction);
-  const allowedOrigins =
+  const allowedOrigins = privateMode ? [privateMode.origin] :
     opts.allowedOrigins ??
     String(process.env.AETHERA_ALLOWED_ORIGINS ?? '')
       .split(',')
@@ -108,12 +110,17 @@ export function createAetheraApiApp(opts: CreateAppOptions = {}) {
     devSecretDir: path.dirname(opts.credentialKeyFile ?? DEFAULT_KEY_FILE),
     isProduction,
   });
-  const authStore = new AuthStore(db.raw(), vault);
+  const authStore = new AuthStore(db.raw(), vault, privateMode);
+  const ssrfOptions = privateMode ? { fixedPrivateHost: privateMode } : opts.ssrfOptions;
   const sse = new SseHub();
   const renderManager = new FfmpegRenderManager(rendersDir);
   const app = express();
 
-  app.set('trust proxy', 1);
+  app.set('trust proxy', privateMode ? 'loopback' : 1);
+  if (privateMode) {
+    app.locals.aetheraPrivateMode = true;
+    app.use(createPrivateAccessMiddleware(privateMode));
+  }
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -124,7 +131,7 @@ export function createAetheraApiApp(opts: CreateAppOptions = {}) {
   app.use('/api', createGeneralRateLimiter(600, 60_000));
   app.use(express.json({ limit: '4mb' }));
 
-  const requireAuth = createRequireAuthMiddleware(authStore);
+  const requireAuth = createRequireAuthMiddleware(authStore, privateMode?.ownerEmail);
   const requireCsrf = createRequireCsrfMiddleware(allowedOrigins);
 
   const logEvent = (entry: Omit<ConsoleLogEntry, 'id' | 'timestamp'>): ConsoleLogEntry => {
@@ -175,17 +182,22 @@ export function createAetheraApiApp(opts: CreateAppOptions = {}) {
   registerAuthAndComputerRoutes(app, authStore, requireAuth, requireCsrf, {
     adminSetupToken: opts.adminSetupToken,
     isProduction,
-    ssrfOptions: opts.ssrfOptions,
+    ssrfOptions,
     onPasswordResetIssued: opts.onPasswordResetIssued,
+    privateMode,
   });
 
   // --- Closed-Allowlist Authenticated Remote Host Proxy (REST + SSE + Range Media) ---
   registerRemoteProxyRoutes(app, authStore, requireAuth, requireCsrf, {
-    ssrfOptions: opts.ssrfOptions,
+    ssrfOptions,
   });
 
   // --- Protect ALL remaining Studio API routes with HttpOnly session + CSRF ---
   app.use('/api', requireAuth, requireCsrf);
+
+  app.get('/api/private/status', (_req, res) => {
+    res.json({ enabled: Boolean(privateMode), ownerOnly: Boolean(privateMode), execution: privateMode ? 'local' : 'standard', fixedComputer: Boolean(privateMode) });
+  });
 
   app.get('/api/system/capabilities', (_req, res) => {
     res.json(
@@ -1441,19 +1453,19 @@ export function createAetheraApiApp(opts: CreateAppOptions = {}) {
     res.status(404).json({ error: 'Rota API não encontrada.' });
   });
 
-  return { app, db, authStore, vault, sse, renderManager };
+  return { app, db, authStore, vault, sse, renderManager, privateMode };
 }
 
 async function startServer() {
-  const { app } = createAetheraApiApp();
+  const { app, privateMode } = createAetheraApiApp();
   const isProd = process.env.NODE_ENV === 'production';
   const port = Number(process.env.PORT || 3000);
 
   if (isProd) {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    app.use(express.static(distDir, { cacheControl: !privateMode }));
     app.get(/^(?!\/api\/).*/, (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+      res.sendFile(path.join(distDir, 'index.html'), { cacheControl: !privateMode });
     });
   } else {
     const { createServer: createViteServer } = await import('vite');
@@ -1465,8 +1477,9 @@ async function startServer() {
     app.use(vite.middlewares);
   }
 
-  app.listen(port, '0.0.0.0', () => {
-    console.log(`[aethera-web] Server running on http://0.0.0.0:${port} (${isProd ? 'production' : 'dev'})`);
+  const bindHost = privateMode ? '127.0.0.1' : '0.0.0.0';
+  app.listen(port, bindHost, () => {
+    console.log(`[aethera-web] Server running on http://${bindHost}:${port} (${isProd ? 'production' : 'dev'})`);
   });
 }
 

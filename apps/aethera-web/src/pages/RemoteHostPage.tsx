@@ -102,6 +102,7 @@ export function RemoteHostPage() {
   );
 
   const isConnected = connectionState === 'connected';
+  const privateMode = computers.some(c => c.id === 'private-local-pc');
 
   const handleQuickBind = async () => {
     setBusy(true);
@@ -214,7 +215,7 @@ export function RemoteHostPage() {
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-[#111111]">Remote Host</h1>
           <p className="text-xs text-[#62626c] mt-0.5">
-            Controle o Aethera Studio, agentes RF-07, Cinema Engine e GPU/FFmpeg do seu PC Windows via HTTPS (ngrok ou Cloudflare Tunnel).
+            {privateMode ? 'Seu Studio privado: execução no próprio PC, com acesso exclusivo pelo domínio protegido.' : 'Controle o Aethera Studio, agentes RF-07, Cinema Engine e GPU/FFmpeg do seu PC Windows via HTTPS (ngrok ou Cloudflare Tunnel).'}
           </p>
         </div>
 
@@ -287,7 +288,7 @@ export function RemoteHostPage() {
           </h2>
           <span className="text-xs text-[#62626c] inline-flex items-center gap-1.5">
             <Lock className="w-3.5 h-3.5 text-[#6a46d8]" />
-            <span>Credencial criptografada em AES-256-GCM no backend · token nunca enviado ao navegador</span>
+            <span>{privateMode ? 'Modo privado · credencial gerenciada no servidor' : 'Credencial criptografada em AES-256-GCM no backend · token nunca enviado ao navegador'}</span>
           </span>
         </div>
 
@@ -300,7 +301,7 @@ export function RemoteHostPage() {
               </div>
               <div className="text-xs font-mono text-[#62626c] break-all">{activeComputer.baseUrl}</div>
               <div className="text-[11px] font-mono text-[#62626c] tabular-nums">
-                Cofre: {activeComputer.hasCredential ? activeComputer.tokenFingerprint : 'Revogado'} · Auto-conexão:{' '}
+                {privateMode ? 'Credencial local' : 'Cofre'}: {activeComputer.hasCredential ? activeComputer.tokenFingerprint : 'Revogado'} · Auto-conexão:{' '}
                 {activeComputer.autoConnect ? 'Ativa' : 'Manual'}
                 {lastSyncedAt ? ` · Última sinc.: ${new Date(lastSyncedAt).toLocaleTimeString('pt-BR')}` : ''}
                 {sseConnected ? ' · SSE Ativo' : ''}
@@ -328,6 +329,8 @@ export function RemoteHostPage() {
               </div>
             )}
           </div>
+        ) : privateMode ? (
+          <p className="text-xs text-[#62626c]">Aguardando a conexão com o computador privado.</p>
         ) : (
           <div className="space-y-3">
             <p className="text-xs text-[#62626c]">
@@ -393,13 +396,13 @@ export function RemoteHostPage() {
         )}
 
         <div className="rounded-2xl bg-[#f4f4f6] px-4 py-3 text-xs text-[#62626c] flex flex-wrap items-center justify-between gap-2">
-          <span>
+          {privateMode ? <span>Inicie o supervisor privado no Windows. O Remote Host não precisa de um túnel próprio.</span> : <span>
             No Windows, rode{' '}
             <code className="px-1.5 py-0.5 rounded bg-white text-[#111111] font-mono">
               .\apps\aethera-remote-host\scripts\start-remote-host.ps1 -Tunnel ngrok
             </code>{' '}
             para manter o host ativo em <strong className="text-[#111111]">127.0.0.1:4848</strong> com túnel HTTPS.
-          </span>
+          </span>}
           {nextRetryAt && (connectionState === 'offline' || connectionState === 'reconnecting') && (
             <span className="font-mono text-[11px] text-[#92400e]">
               Próxima tentativa automática: {new Date(nextRetryAt).toLocaleTimeString('pt-BR')}

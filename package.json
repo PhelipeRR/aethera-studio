@@ -25,8 +25,8 @@
     "typecheck:web": "tsc -p apps/aethera-web/tsconfig.json --noEmit",
     "typecheck:remote-host": "tsc -p apps/aethera-remote-host/tsconfig.json --noEmit",
     "lint": "eslint apps/aethera-web/src apps/aethera-web/server apps/aethera-web/server.ts apps/aethera-web/test apps/aethera-remote-host/src apps/aethera-remote-host/test",
-    "test": "tsx --test apps/aethera-web/test/aethera-web.test.ts apps/aethera-web/test/auth-remote-proxy.test.ts apps/aethera-remote-host/test/remote-host.test.ts apps/aethera-remote-host/test/bidirectional-sync.test.ts",
-    "test:web": "tsx --test apps/aethera-web/test/aethera-web.test.ts apps/aethera-web/test/auth-remote-proxy.test.ts",
+    "test": "tsx --test apps/aethera-web/test/aethera-web.test.ts apps/aethera-web/test/auth-remote-proxy.test.ts apps/aethera-remote-host/test/remote-host.test.ts apps/aethera-remote-host/test/bidirectional-sync.test.ts apps/aethera-web/test/private-mode.test.ts",
+    "test:web": "tsx --test apps/aethera-web/test/aethera-web.test.ts apps/aethera-web/test/auth-remote-proxy.test.ts apps/aethera-web/test/private-mode.test.ts",
     "test:remote-host": "tsx --test apps/aethera-remote-host/test/remote-host.test.ts apps/aethera-remote-host/test/bidirectional-sync.test.ts",
     "dev:desktop": "npm --prefix apps/desktop run dev",
     "dev:aethera": "npm --prefix apps/aethera-desktop run dev",
@@ -42,7 +42,8 @@
     "dist:win:desktop": "npm run build:desktop && cd apps/desktop && ../../node_modules/.bin/electron-builder --config electron-builder.yml --win",
     "dist:win:orchestrator": "npm run build:orchestrator && cd apps/orchestrator-desktop && ../../node_modules/.bin/electron-builder --config electron-builder.yml --win",
     "dist:win:void": "npm run build:void && cd apps/void-desktop && electron-builder --config electron-builder.yml --win",
-    "dist:win:all": "npm run dist:win:aethera && npm run dist:win:desktop && npm run dist:win:orchestrator && npm run dist:win:void"
+    "dist:win:all": "npm run dist:win:aethera && npm run dist:win:desktop && npm run dist:win:orchestrator && npm run dist:win:void",
+    "test:web:private": "tsx --test apps/aethera-web/test/private-mode.test.ts"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",

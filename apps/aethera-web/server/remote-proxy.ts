@@ -19,6 +19,10 @@ import type { AuthStore, UserRemoteHostWithSecret } from './auth-store';
 import { redactSensitiveText } from './crypto-vault';
 import { validateSafeRemoteHostUrl, type SsrfValidationOptions } from './ssrf-guard';
 
+import { privateRemoteUrl, type PrivateModeConfig } from './private-mode';
+
+export type RemoteDestinationOptions = SsrfValidationOptions & { fixedPrivateHost?: PrivateModeConfig };
+
 const ALLOWED_REMOTE_OPERATIONS = new Set<RemoteOperationType>([
   'cinema.produce',
   'agent.run',
@@ -30,7 +34,7 @@ const ALLOWED_REMOTE_OPERATIONS = new Set<RemoteOperationType>([
 ]);
 
 export interface RemoteProxyOptions {
-  ssrfOptions?: SsrfValidationOptions;
+  ssrfOptions?: RemoteDestinationOptions;
 }
 
 async function fetchRemoteGuarded(
@@ -38,11 +42,13 @@ async function fetchRemoteGuarded(
   endpointPath: string,
   bearerToken: string,
   init: RequestInit & { timeoutMs?: number } = {},
-  ssrfOptions?: SsrfValidationOptions,
+  ssrfOptions?: RemoteDestinationOptions,
 ): Promise<globalThis.Response> {
   // Always re-validate target against SSRF + DNS rebinding before outbound call
-  const validated = await validateSafeRemoteHostUrl(baseUrl, ssrfOptions);
-  const url = `${validated.normalizedUrl}${endpointPath}`;
+  const normalizedUrl = ssrfOptions?.fixedPrivateHost
+    ? privateRemoteUrl(ssrfOptions.fixedPrivateHost, baseUrl, bearerToken)
+    : (await validateSafeRemoteHostUrl(baseUrl, ssrfOptions)).normalizedUrl;
+  const url = `${normalizedUrl}${endpointPath}`;
   const controller = new AbortController();
   const timeoutMs = init.timeoutMs ?? 20_000;
   const timer = timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
@@ -80,7 +86,7 @@ async function fetchRemoteGuarded(
 export async function probeRemoteHostConnection(
   baseUrl: string,
   bearerToken: string,
-  ssrfOptions?: SsrfValidationOptions,
+  ssrfOptions?: RemoteDestinationOptions,
 ): Promise<{
   ok: boolean;
   offline?: boolean;

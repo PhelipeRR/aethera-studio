@@ -51,7 +51,7 @@ export function setSessionCookie(req: Request, res: Response, rawToken: string, 
   const secure = isSecureRequest(req);
   // Over HTTPS (including AI Studio preview iframe + direct HTTPS + mobile), SameSite=None; Secure works reliably
   // and is protected by Synchronizer Token CSRF + Origin verification. Over plain HTTP localhost dev, use SameSite=Lax.
-  const sameSite = secure ? 'None' : 'Lax';
+  const sameSite = req.app?.locals?.aetheraPrivateMode ? 'Strict' : secure ? 'None' : 'Lax';
   const parts = [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(rawToken)}`,
     'Path=/',
@@ -65,7 +65,7 @@ export function setSessionCookie(req: Request, res: Response, rawToken: string, 
 
 export function clearSessionCookie(req: Request, res: Response): void {
   const secure = isSecureRequest(req);
-  const sameSite = secure ? 'None' : 'Lax';
+  const sameSite = req.app?.locals?.aetheraPrivateMode ? 'Strict' : secure ? 'None' : 'Lax';
   const parts = [
     `${SESSION_COOKIE_NAME}=`,
     'Path=/',
@@ -189,7 +189,7 @@ export function createGeneralRateLimiter(maxRequests: number, windowMs: number) 
   };
 }
 
-export function createRequireAuthMiddleware(authStore: AuthStore) {
+export function createRequireAuthMiddleware(authStore: AuthStore, ownerEmail?: string) {
   return (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
     const cookies = parseCookies(req.headers.cookie);
     const rawToken = cookies[SESSION_COOKIE_NAME];
@@ -199,7 +199,7 @@ export function createRequireAuthMiddleware(authStore: AuthStore) {
     }
 
     const validated = authStore.validateSessionToken(rawToken);
-    if (!validated) {
+    if (!validated || (ownerEmail && (validated.user.email !== ownerEmail || validated.user.role !== 'admin'))) {
       clearSessionCookie(req, res);
       res.status(401).json({ error: 'Sessão expirada ou revogada. Faça login novamente.', code: 'SESSION_INVALID' });
       return;
