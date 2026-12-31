@@ -12,6 +12,7 @@ import { VisionPriorityStore, type MultimodalAgentId } from './vision-priority-s
 import { AcquisitionRouter, AgentCircuitBreaker, analyzeChapterUrl, auditNarrationAudioClip, checkRecapProductionReadiness, classifyVisionError, composeVideoWithOutroMp4, correctCharacterIdentity, createChainedRecapTtsPort, createClaudeVisionProvider, createDirectFetchAcquisitionProvider, createElevenLabsRecapTtsPort, createFirecrawlSelfHostedProvider, createOrLoadStoryMemoryProject, createPaddleOcrTextAdapter, createRecapVisionAdapter, createRoutedRecapVisionAdapter, createTaskEngineTextEnhancementAdapter, createTesseractOcrAdapter, createVoiceStudioRecapTtsPort, createWindowsSapiRecapTtsPort, deleteRecapProject, estimateNarrationDurationSec, extractPanels, historicalAnalysesForProductiveCache, importAssistedChapterSources, importChapter, importChapterFromCdnUrls, inspectPassiveMultimodalHealth, InteractiveRecapBrowserSessionManager, invalidateCheckpointCache, listRecapLibrary, listRecapProjects, listStoryMemoryProjects, loadCheckpoint, loadRecapFidelityReviewLedger, loadRecapReanalysisRequest, applyRecapReanalysisRequest, excludeReanalysisPanels, loadRecapProjectDetail, loadStoryMemoryProject, loadVisionHealthCheckCache, mergeChapterArchivesForProduction, mergeHistoricalRecapCheckpointReports, mergeStoryMemoryCharacters, parseResetAtMs, planRecapRevisionImpact, RecapImportJobManager, RecapProductionJobManager, RECAP_JOB_RESUMABLE_STATUSES, isRecapJobInterruptedError, renderMotionVelixOutroMp4, resolveHistoricalRecapCheckpoints, resolveMotionVelixKit, resolveStoryMemoryPendingUpdate, runGateFPanelIntegrity, runGateGNarrativeFidelity, runMultimodalVisionHealthCheck, runRecapProductionOrchestrator, runStoryEngine, saveRecapProjectRecord, SCRIPT_STYLE_VALUES, verifyChapterArchiveIntegrity, VideoOutroConfigStore, type MultimodalProviderHealthRecord, type RecapAnalysisSettings, type RecapJobBudget, type RecapJobContext, type RecapJobOutcome, type RecapJobRecord, type RecapOrchestratorProgressEvent, type RecapOrchestratorRecord, type RecapScript, type RecapTtsSynthesisPort, type RecapVisualAnalysisPort, type ReadingOrder, type ScriptStyle, type VideoOutroConfig, type VisionErrorCode, type VisionHealthProbeCandidate } from '@neuralbridge/cinema';
 import { AetheraCreativeStudioService, registerCreativeStudioIpc } from './creative-studio-service.js';
 import { registerMogrtStudioIpc } from './mogrt-studio-ipc.js';
+import { registerAdsStudioIpc } from './ads-studio-ipc.js';
 import { broadcastRecapJobUpdate, recapJobRecoveryBlocker, recapRecordToJobOutcome, registerRecapJobIpc } from './recap-production-jobs.js';
 import {
   createDefaultOutroStudioConfigV3,
@@ -7540,6 +7541,13 @@ productionConsole,
     return { ok: true, stats: outroCacheManager.getStats() };
   });
 
+  registerAdsStudioIpc({ ensureTrusted, userDataDir, runtime: () => {
+    if (process.env['NB_MOTION_DISABLED'] === '1') return null;
+    const desktop = motionApp();
+    const tools = motionMediaTools(desktop);
+    const browserExecutable = motionBrowser();
+    return tools && browserExecutable ? { ...tools, browserExecutable, bundlePath: join(desktop, 'motion-bundle'), workerPath: join(desktop, 'motion', 'render-worker.mjs') } : null;
+  } });
   registerMogrtStudioIpc({ ensureTrusted, userDataDir, ffmpegPath: studioMediaTools?.ffmpeg });
 
   // Keep unused imports referenced for proxy/agent orchestration readiness

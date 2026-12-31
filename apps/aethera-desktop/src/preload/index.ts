@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import type { AdsBridge } from '../renderer/src/ads-studio-contract.js';
 import type { MogrtBridge, MogrtProgress } from '../renderer/src/mogrt-studio-contract.js';
 import '../../../../packages/desktop-shared/src/preload/index.js';
 
@@ -359,6 +360,17 @@ contextBridge.exposeInMainWorld('aetheraBridge', {
   cinemaOutroPresetRename: (input: { presetId: string; name: string }) =>
     ipcRenderer.invoke('cinema:outro-preset-rename', input),
   cinemaOutroPresetDelete: (input: { presetId: string }) => ipcRenderer.invoke('cinema:outro-preset-delete', input),
+  ads: {
+    capabilities: () => ipcRenderer.invoke('ads:capabilities'),
+    list: () => ipcRenderer.invoke('ads:list'),
+    create: (brief) => ipcRenderer.invoke('ads:create', brief),
+    update: (id, brief) => ipcRenderer.invoke('ads:update', id, brief),
+    pickAsset: (id, rights) => ipcRenderer.invoke('ads:pick-asset', id, rights),
+    approve: (id) => ipcRenderer.invoke('ads:approve', id),
+    render: (id, quality, reviewedPreviewSha) => ipcRenderer.invoke('ads:render', id, quality, reviewedPreviewSha),
+    cancel: (id) => ipcRenderer.invoke('ads:cancel', id),
+    export: (id, quality) => ipcRenderer.invoke('ads:export', id, quality),
+  } satisfies AdsBridge,
   mogrt: {
     importTemplate: () => ipcRenderer.invoke('mogrt:import'),
     pickMedia: (input) => ipcRenderer.invoke('mogrt:pick-media', input),
