@@ -10,14 +10,16 @@ import {
 } from './auth-middleware';
 import type { AuthStore } from './auth-store';
 import { timingSafeEqualString } from './crypto-vault';
-import { probeRemoteHostConnection } from './remote-proxy';
-import { validateSafeRemoteHostUrl, type SsrfValidationOptions } from './ssrf-guard';
+import { probeRemoteHostConnection, type RemoteDestinationOptions } from './remote-proxy';
+import type { PrivateModeConfig } from './private-mode';
+import { validateSafeRemoteHostUrl } from './ssrf-guard';
 
 export interface AuthRoutesOptions {
   /** Deployment-level secret protecting initial admin bootstrap. Required in production. */
   adminSetupToken?: string;
   isProduction?: boolean;
-  ssrfOptions?: SsrfValidationOptions;
+  ssrfOptions?: RemoteDestinationOptions;
+  privateMode?: PrivateModeConfig;
   /** Optional hook for tests or out-of-band email delivery when a password reset code is created. */
   onPasswordResetIssued?: (payload: { email: string; userId: string; rawCode: string; expiresAt: string }) => void;
 }
@@ -56,7 +58,7 @@ export function registerAuthAndComputerRoutes(
 
     if (rawToken) {
       const validated = authStore.validateSessionToken(rawToken);
-      if (validated) {
+      if (validated && (!opts.privateMode || (validated.user.email === opts.privateMode.ownerEmail && validated.user.role === 'admin'))) {
         if (validated.renewed) {
           setSessionCookie(req, res, rawToken, 30 * 24 * 60 * 60);
         }
@@ -139,6 +141,9 @@ export function registerAuthAndComputerRoutes(
     const name = String(body.name ?? '').trim();
     const password = String(body.password ?? '');
 
+    if (opts.privateMode && email !== opts.privateMode.ownerEmail) {
+      res.status(403).json({ error: 'Cadastro reservado ao proprietário.' }); return;
+    }
     if (!EMAIL_REGEX.test(email)) {
       res.status(400).json({ error: 'Informe um endereço de e-mail válido.' });
       return;
@@ -177,7 +182,7 @@ export function registerAuthAndComputerRoutes(
         user,
         sessionId: session.id,
         csrfToken: session.csrfToken,
-        computers: [],
+        computers: authStore.listComputersForUser(user.id),
       });
     } catch {
       res.status(409).json({ error: 'Não foi possível concluir o cadastro inicial.' });
@@ -207,14 +212,14 @@ export function registerAuthAndComputerRoutes(
       return;
     }
 
-    if (!EMAIL_REGEX.test(email) || !password) {
+    if (!EMAIL_REGEX.test(email) || !password || (opts.privateMode && email !== opts.privateMode.ownerEmail)) {
       loginGuard.recordFailure(ipKey);
       res.status(401).json({ error: 'E-mail ou senha inválidos.' });
       return;
     }
 
     const user = await authStore.verifyCredentials(email, password);
-    if (!user) {
+    if (!user || (opts.privateMode && user.role !== 'admin')) {
       loginGuard.recordFailure(ipKey);
       loginGuard.recordFailure(emailKey);
       authStore.recordAudit({
@@ -362,7 +367,7 @@ export function registerAuthAndComputerRoutes(
     resetGuard.recordFailure(`reset:${ip}`);
 
     const email = String((req.body as { email?: string })?.email ?? '').trim().toLowerCase();
-    if (EMAIL_REGEX.test(email)) {
+    if (EMAIL_REGEX.test(email) && (!opts.privateMode || email === opts.privateMode.ownerEmail)) {
       const created = authStore.createPasswordResetByEmail(email);
       if (created.created && created.userId && created.rawCode && created.expiresAt) {
         authStore.recordAudit({
@@ -428,6 +433,7 @@ export function registerAuthAndComputerRoutes(
 
   // --- Admin-Only Member Creation (Optional multi-user without public signup) ---
   app.post('/api/auth/users', requireAuth, requireCsrf, async (req: AuthenticatedRequest, res: Response) => {
+    if (opts.privateMode) { res.status(403).json({ error: 'Configuração exclusiva do servidor no modo privado.' }); return; }
     if (req.auth!.user.role !== 'admin') {
       res.status(403).json({ error: 'Apenas administradores podem adicionar contas.' });
       return;
@@ -474,6 +480,7 @@ export function registerAuthAndComputerRoutes(
   });
 
   app.post('/api/computers', requireAuth, requireCsrf, async (req: AuthenticatedRequest, res: Response) => {
+    if (opts.privateMode) { res.status(403).json({ error: 'Configuração exclusiva do servidor no modo privado.' }); return; }
     const userId = req.auth!.user.id;
     const body = req.body as {
       name?: string;
@@ -544,6 +551,7 @@ export function registerAuthAndComputerRoutes(
   });
 
   app.patch('/api/computers/:id', requireAuth, requireCsrf, async (req: AuthenticatedRequest, res: Response) => {
+    if (opts.privateMode) { res.status(403).json({ error: 'Configuração exclusiva do servidor no modo privado.' }); return; }
     const userId = req.auth!.user.id;
     const computerId = String(req.params.id);
     const body = req.body as {
@@ -587,6 +595,7 @@ export function registerAuthAndComputerRoutes(
   });
 
   app.post('/api/computers/:id/rotate', requireAuth, requireCsrf, async (req: AuthenticatedRequest, res: Response) => {
+    if (opts.privateMode) { res.status(403).json({ error: 'Configuração exclusiva do servidor no modo privado.' }); return; }
     const userId = req.auth!.user.id;
     const computerId = String(req.params.id);
     const body = req.body as { bearerToken?: string; baseUrl?: string };
@@ -623,6 +632,7 @@ export function registerAuthAndComputerRoutes(
   });
 
   app.post('/api/computers/:id/revoke', requireAuth, requireCsrf, (req: AuthenticatedRequest, res: Response) => {
+    if (opts.privateMode) { res.status(403).json({ error: 'Configuração exclusiva do servidor no modo privado.' }); return; }
     const userId = req.auth!.user.id;
     const computerId = String(req.params.id);
     const revoked = authStore.revokeComputerCredential(userId, computerId);
@@ -670,6 +680,7 @@ export function registerAuthAndComputerRoutes(
   });
 
   app.delete('/api/computers/:id', requireAuth, requireCsrf, (req: AuthenticatedRequest, res: Response) => {
+    if (opts.privateMode) { res.status(403).json({ error: 'Configuração exclusiva do servidor no modo privado.' }); return; }
     const userId = req.auth!.user.id;
     const computerId = String(req.params.id);
     const existing = authStore.getComputerPublic(userId, computerId);

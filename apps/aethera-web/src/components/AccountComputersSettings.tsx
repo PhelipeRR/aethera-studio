@@ -213,6 +213,30 @@ export function MyComputersSection() {
     return 'Aguardando teste';
   };
 
+  const privateComputer = computers.find(c => c.id === 'private-local-pc');
+  if (privateComputer) {
+    return (
+      <section className="rounded-[28px] bg-white p-6 shadow-2xs space-y-4">
+        <h2 className="text-base font-bold text-[#111111] flex items-center gap-2">
+          <ShieldCheck className="w-5 h-5 text-[#6a46d8]" /> Meu computador privado
+        </h2>
+        <p className="text-xs text-[#62626c]">Gerenciado exclusivamente no servidor. Nenhuma credencial precisa ser informada neste navegador.</p>
+        <div className="rounded-2xl bg-[#f4f4f6] p-4 flex items-center justify-between gap-3 flex-wrap">
+          <div>
+            <p className="text-sm font-bold text-[#111111]">{privateComputer.name}</p>
+            <p className="text-xs text-[#62626c]">{statusText(privateComputer)} · {privateComputer.baseUrl}</p>
+          </div>
+          <button type="button" disabled={actionId !== null} onClick={() => void handleTest(privateComputer)}
+            className="h-9 rounded-full bg-[#111111] text-white px-4 text-xs font-semibold disabled:opacity-50">
+            {actionId ? 'Testando...' : 'Testar conexão'}
+          </button>
+        </div>
+        {notice && <p role="status" className="text-xs text-[#111111]">{notice}</p>}
+        {error && <p role="alert" className="text-xs text-[#b42840]">{error}</p>}
+      </section>
+    );
+  }
+
   return (
     <div className="space-y-4">
       {notice && (

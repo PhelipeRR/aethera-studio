@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import type { PrivateModeConfig } from './private-mode';
 import type { DatabaseSync } from 'node:sqlite';
 import {
   type CredentialVault,
@@ -99,10 +100,25 @@ export class AuthStore {
   private readonly db: DatabaseSync;
   public readonly vault: CredentialVault;
 
-  constructor(db: DatabaseSync, vault: CredentialVault) {
+  private fixedComputer?: UserRemoteHostPublic;
+
+  constructor(db: DatabaseSync, vault: CredentialVault, private readonly privateMode?: PrivateModeConfig) {
     this.db = db;
     this.vault = vault;
     this.initSchema();
+    if (privateMode) {
+      const accounts = this.db.prepare('SELECT email, role, disabled_at FROM auth_users').all() as Array<{ email: string; role: string; disabled_at: string | null }>;
+      if (accounts.length > 1 || accounts.some(a => a.email.toLowerCase() !== privateMode.ownerEmail || a.role !== 'admin' || a.disabled_at)) {
+        throw new Error('Modo privado exige banco novo ou exclusivamente a conta administradora do proprietário. Nenhuma conta foi removida.');
+      }
+      const now = new Date().toISOString();
+      this.fixedComputer = {
+        id: 'private-local-pc', stableHostId: 'private-local-pc', name: 'Meu PC local',
+        baseUrl: privateMode.remoteBaseUrl, tokenFingerprint: fingerprintSecret(privateMode.remoteToken),
+        hasCredential: true, isActive: true, autoConnect: true, lastStatus: 'unknown',
+        lastConnectedAt: null, lastError: null, createdAt: now, updatedAt: now, revokedAt: null,
+      };
+    }
   }
 
   private initSchema(): void {
@@ -219,6 +235,9 @@ export class AuthStore {
     role: 'admin' | 'member';
   }): Promise<AuthUserPublic> {
     const cleanEmail = input.email.trim().toLowerCase();
+    if (this.privateMode && (cleanEmail !== this.privateMode.ownerEmail || input.role !== 'admin' || this.countUsers() !== 0)) {
+      throw new Error('Cadastro reservado ao proprietário.');
+    }
     const cleanName = input.name.trim() || cleanEmail.split('@')[0];
     const now = new Date().toISOString();
     const id = `usr_${crypto.randomBytes(8).toString('hex')}`;
@@ -611,6 +630,7 @@ export class AuthStore {
   }
 
   public listComputersForUser(userId: string): UserRemoteHostPublic[] {
+    if (this.fixedComputer) return this.getUserById(userId)?.email === this.privateMode?.ownerEmail ? [{ ...this.fixedComputer }] : [];
     const rows = this.db
       .prepare(
         `SELECT id, stable_host_id, name, base_url, encrypted_token, token_fingerprint,
@@ -685,6 +705,7 @@ export class AuthStore {
   }
 
   public getComputerPublic(userId: string, computerId: string): UserRemoteHostPublic | null {
+    if (this.fixedComputer) return this.listComputersForUser(userId).find(c => c.id === computerId) ?? null;
     const row = this.db
       .prepare(
         `SELECT id, stable_host_id, name, base_url, encrypted_token, token_fingerprint,
@@ -698,6 +719,10 @@ export class AuthStore {
   }
 
   public getActiveComputerWithSecret(userId: string, computerId?: string): UserRemoteHostWithSecret | null {
+    if (this.privateMode && this.fixedComputer) {
+      const computer = this.getComputerPublic(userId, computerId ?? this.fixedComputer.id);
+      return computer ? { computer, bearerToken: this.privateMode.remoteToken } : null;
+    }
     const row = (computerId
       ? this.db
           .prepare(
@@ -820,6 +845,14 @@ export class AuthStore {
     opts: { stableHostId?: string; error?: string | null } = {},
   ): void {
     const now = new Date().toISOString();
+    if (this.fixedComputer) {
+      if (!this.getComputerPublic(userId, computerId)) return;
+      this.fixedComputer = { ...this.fixedComputer, lastStatus: status, updatedAt: now,
+        lastConnectedAt: status === 'online' ? now : this.fixedComputer.lastConnectedAt,
+        lastError: status === 'online' ? null : redactSensitiveText(opts.error ?? '').slice(0, 240),
+        stableHostId: opts.stableHostId ?? this.fixedComputer.stableHostId };
+      return;
+    }
     if (status === 'online') {
       this.db
         .prepare(
